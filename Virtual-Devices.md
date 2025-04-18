@@ -77,7 +77,7 @@ You have all your energy-stuff (Two Way Meter, Inverter, Battery) in Home-Assita
 A virtual energy-meter shows up in HA with several entities (see below). Create an automation, which reacts on the state-changes of the real sensors and update the corresponding entities of the virtual energy-meter.
 | HA-Entity                            | Type   | Comments                                                                      |
 | ------------------------------------ | ------ | ----------------------------------------------------------------------------- |
-| Battery Power                        | Number | power going in and out of the battery now in Watt, float                      |
+| Battery Power                        | Number | power going in and out of the battery now in Kilowatt, float                  |
 | Battery SOC                          | Number | SOC of the battery, min-value = 0, max-value = 100, integer                   |
 | Battery Imported Energy Today        | Number | energy going in the battery today in Watt Hours, min-value = 0, integer       |
 | Battery Exported Energy Today        | Number | energy going out of the battery today in Watt Hours, min-value = 0, integer   |
