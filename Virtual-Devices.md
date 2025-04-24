@@ -1,5 +1,5 @@
 ## Virtual Devices
-!!! This is an advanced topic. If you don't know how to directly work with REST-APIs, you can just skip this section !!!
+⚠️ This is an advanced topic. If you don't know how to directly work with REST-APIs, you can just skip this section ⚠️
 
 ### Introduction
 Virtual devices are a possibility to "create" a kind of proxy device in Free@Home for devices outside to Free@Home, but in Home-Assistant. Below is a description of each currently supported device including how to create it and possible use cases.
