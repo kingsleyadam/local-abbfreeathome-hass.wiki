@@ -151,3 +151,125 @@ actions:
               entity_id: switch.myvirtualswitch
 mode: single
 ```
+
+#### DimActuator
+
+> **Availability:** The integration support described in this section is under
+> development and is not yet included in a published integration release.
+> The Python library added virtual dimmer support in `local-abbfreeathome` 3.9.0,
+> but installing that library alone does not add the Home Assistant entities.
+
+**Creation:**
+```json
+{
+  "type": "DimActuator",
+  "properties": {
+    "ttl": "-1",
+    "displayname": "<Name you want to have the virtual device shown>"
+  }
+}
+```
+
+Use the `virtualdevice` endpoint with a unique serial as described under
+Preparation. Enable **Include virtual devices?** in the integration options,
+place the virtual dimmer on the F@H floorplan, and restart Home Assistant.
+Alternatively, enable **Include channels NOT on the free@home floorplan?** if
+the channel will not be placed on the floorplan.
+
+**Use Case:**
+You have a non-F@H dimmable light (e.g. Philips Hue) in Home Assistant and want
+to control it from the F@H app or a linked F@H wall switch, while also showing
+its actual state and brightness in F@H.
+
+**HA-Implementation:**
+Like a SwitchingActuator, a virtual dimmer has two independent directions:
+incoming requests from F@H and actual-state feedback from HA.
+
+Each virtual dimmer channel provides the following entities:
+
+| HA-Entity | Type | Purpose |
+| --- | --- | --- |
+| Virtual dimmer | Light | Report the actual on/off state and brightness to F@H |
+| Virtual Dimmer Switch Request | Event | Receive `on` and `off` requests |
+| Virtual Dimmer Dimming Request | Event | Receive relative dimming press/release requests |
+| Virtual Dimmer Brightness Request | Event | Receive an absolute brightness request |
+
+Entity IDs depend on your device names and entity registry. Replace the example
+IDs below with those from your installation.
+
+**HA to F@H: actual-state feedback**
+
+Use `light.turn_on` on the virtual light to report that the real light is on.
+Include `brightness` (1-255) or `brightness_pct` (1-100) to report its brightness.
+Setting brightness also reports the virtual light as on. Use `light.turn_off`
+to report that the real light is off; its last brightness is retained.
+Home Assistant treats `light.turn_on` with brightness zero as a turn-off request.
+
+For example, mirror a real brightness-capable light to the virtual light:
+
+```yaml
+alias: Mirror actual light to virtual dimmer
+triggers:
+  - trigger: state
+    entity_id: light.actual_light
+conditions:
+  - condition: template
+    value_template: "{{ states('light.actual_light') in ['on', 'off'] }}"
+actions:
+  - choose:
+      - conditions: "{{ is_state('light.actual_light', 'on') }}"
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: light.virtual_dimmer
+            data:
+              brightness: "{{ state_attr('light.actual_light', 'brightness') | int }}"
+    default:
+      - action: light.turn_off
+        target:
+          entity_id: light.virtual_dimmer
+mode: restart
+```
+
+This trigger includes brightness-only changes. Unknown or unavailable real-light
+states are not published as "off". Arrange an initial synchronization as well,
+for example by running this automation's actions once both entities are available.
+
+**F@H to HA: requests**
+
+Requests do not change the virtual light's reported state automatically. Create
+automations that act on the real light, then report its actual resulting state
+back through the virtual light. Do not acknowledge a request as successful if
+the real light did not accept it.
+
+Listen for `state_changed` events from the relevant request entity, as in the
+SwitchingActuator example above. Read the command from
+`trigger.event.data.new_state.attributes.event_type`. Guard against entity
+creation/removal and `unknown` or `unavailable` states before treating a state
+change as a command.
+
+| Request entity | `event_type` | Suggested action on the real light |
+| --- | --- | --- |
+| Switch Request | `on` | Turn on |
+| Switch Request | `off` | Turn off |
+| Dimming Request | `longpress_up` | Start increasing brightness |
+| Dimming Request | `longpress_up_release` | Stop increasing brightness |
+| Dimming Request | `longpress_down` | Start decreasing brightness |
+| Dimming Request | `longpress_down_release` | Stop decreasing brightness |
+| Brightness Request | `requested_brightness` | Apply the requested absolute percentage |
+
+For absolute brightness, read the percentage (0-100, potentially fractional) from
+`trigger.event.data.new_state.attributes.extra_data`. Pass a positive percentage
+to the real light's `light.turn_on` action using `brightness_pct`; use
+`light.turn_off` for zero. New dimmer switching events use lowercase `on`/`off`,
+unlike the existing virtual SwitchingActuator's `On`/`Off` events.
+
+Relative dimming requests do not contain an absolute brightness. Your automation
+must implement the dimming behavior, for example by starting a repeating script
+on press and stopping it on release. Add a timeout so a missed release cannot
+leave the script running indefinitely.
+
+Repeated commands are delivered as separate events. Unknown relative commands
+and uninitialized requests do not produce events. Feedback updates do not
+produce request events, so mirroring actual state back to the virtual light
+does not create a command loop. No real light is linked or controlled automatically.
