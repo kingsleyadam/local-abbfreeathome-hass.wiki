@@ -11,6 +11,8 @@ Each virtual device needs to have an unique `serial`. **You need to remember thi
 
 The `ttl` parameter controls after which time - in seconds - the virtual device becomes unresponsive if no additional call to the endpoint is executed. If it is set to `0` it directly becomes unresponsive and it can be deleted in the F@H app. For now it can just be set to `-1` to disable keepalive-checks.
 
+Enable **Include virtual devices?** in the integration options; it is disabled by default.
+
 After the creation of the virtual device through the endpoint, head over to the F@H app, place the virtual device in your floorplan and restart Home-Assistant.
 
 #### WindowDoorSensor
@@ -154,10 +156,10 @@ mode: single
 
 #### DimActuator
 
-> **Availability:** The integration support described in this section is under
-> development and is not yet included in a published integration release.
-> The Python library added virtual dimmer support in `local-abbfreeathome` 3.9.0,
-> but installing that library alone does not add the Home Assistant entities.
+> **Availability:** Virtual dimmer support is included in integration version
+> [1.16.0](https://github.com/kingsleyadam/local-abbfreeathome-hass/releases/tag/1.16.0)
+> and later. Update the integration to get the Light entity for actual-state
+> feedback and three Event entities for incoming control requests.
 
 **Creation:**
 ```json
