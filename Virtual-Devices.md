@@ -1,31 +1,88 @@
 ## Virtual Devices
-⚠️ This is an advanced topic. If you don't know how to directly work with REST-APIs, you can just skip this section ⚠️
 
 ### Introduction
 Virtual devices are a possibility to "create" a kind of proxy device in Free@Home for devices outside to Free@Home, but in Home-Assistant. Below is a description of each currently supported device including how to create it and possible use cases.
 
 ### Preparation
-To create virtual devices the build-in swagger-interface `http://<ip-of-sysap>/swagger/fhapi` can be used. On the page, first click on `Authorize` on the upper right side and provide the API-user and -password. To deal with virtual devices, use the endpoint `virtualdevice`.
-
-Each virtual device needs to have an unique `serial`. **You need to remember this to be able to modify the virtual device later**
-
-The `ttl` parameter controls after which time - in seconds - the virtual device becomes unresponsive if no additional call to the endpoint is executed. If it is set to `0` it directly becomes unresponsive and it can be deleted in the F@H app. For now it can just be set to `-1` to disable keepalive-checks.
-
 Enable **Include virtual devices?** in the integration options; it is disabled by default.
 
-After the creation of the virtual device through the endpoint, head over to the F@H app, place the virtual device in your floorplan and restart Home-Assistant.
+#### Creating a virtual device in Home Assistant
 
-#### WindowDoorSensor
-**Creation:**
+> **Availability:** The guided action is included in integration version
+> [1.17.0b1](https://github.com/kingsleyadam/local-abbfreeathome-hass/releases/tag/1.17.0b1)
+> and later. On older versions, use the [Swagger interface](#creating-a-virtual-device-with-swagger).
+
+Run the **ABB-free@home: Virtual device** action, for example from
+**Developer tools > Actions**, or from a script or automation.
+
+| Field | Description |
+| --- | --- |
+| System Access Point | The integration entry to use. Only required when more than one SysAP is configured. |
+| Device type | Pick a type from the dropdown (default: **Switch**), or enter a custom API type. |
+| Device name | Name shown in Free@Home. Set it when creating; leave it empty when updating to keep the current name. |
+| Virtual device ID | A unique ID of 1-64 letters, numbers, underscores or hyphens, for example `ha-virtual-switch-01`. This is the original `nativeId`, not the generated `6000...` serial. **Remember it: reuse the same ID to update the device later.** |
+| Lifetime | Seconds before the device becomes unresponsive without another call (default: **Unlimited**, `-1`). Timed lifetimes must be 180-86400 seconds and need regular keepalive calls. `0` only marks the device offline; delete it manually in the Free@Home app. |
+| Advanced energy meter settings | Energy meter only: flavor and capability IDs. Defaults are filled in automatically; see [EnergyMeterv2](#energymeterv2). |
+
+Dropdown device types:
+
+| Dropdown label | API type |
+| --- | --- |
+| Switch | `SwitchingActuator` |
+| Dimmer | `DimActuator` |
+| Window/door sensor | `WindowSensor` |
+| Room thermostat | `RTC` |
+| Weather station | `WeatherStation` |
+| Brightness sensor | `Weather-BrightnessSensor` |
+| Rain sensor | `Weather-RainSensor` |
+| Temperature sensor | `Weather-TemperatureSensor` |
+| Wind sensor | `Weather-WindSensor` |
+| Temperature sensor (air quality) | `AirQualityTemperature` |
+| Energy meter | `EnergyMeterv2` |
+
+The same action in YAML:
+
+```yaml
+action: abbfreeathome_ci.virtual_device
+data:
+  type: SwitchingActuator
+  displayname: Virtual switch
+  serial: ha-virtual-switch-01
+  ttl: "-1"
 ```
+
+The action only creates the device in Free@Home. Linking it to a real Home
+Assistant entity requires automations, as described for each device below.
+
+#### Creating a virtual device with Swagger
+On integration versions before 1.17.0b1, or for advanced use, the built-in
+Swagger interface `http://<ip-of-sysap>/swagger/fhapi` can be used. Click
+`Authorize` in the upper right, enter the API user and password, and use the
+`virtualdevice` endpoint with a unique `serial` and a JSON body such as:
+
+```json
 {
-  "type": "BinarySensor",
+  "type": "SwitchingActuator",
   "properties": {
     "ttl": "-1",
     "displayname": "<Name you want to have the virtual device shown>"
   }
 }
 ```
+
+Use the API type from the table above. For `EnergyMeterv2`, also add
+`"flavor": "E"` and `"capabilities": [16, 17, 18, 19, 22, 28]` to `properties`.
+
+#### After creation
+Place the virtual device on your Free@Home floorplan. From 1.17.0b1, it then
+appears in Home Assistant automatically; on older versions, reload the
+integration. Alternatively, enable **Include channels NOT on the free@home
+floorplan?** if the device will not be placed on the floorplan.
+
+#### WindowDoorSensor
+**Creation:**
+Choose **Window/door sensor** (`WindowSensor`) as the device type.
+
 **Use Case:**
 You have a non-F@H door-sensor (e.g. Aqara) in Home-Assistant and want to see/react on the status of this sensor in F@H.
 
@@ -34,15 +91,8 @@ A virtual door-sensor will be shown in HA as a switch. Create an automation, whi
 
 #### WeatherStation
 **Creation:**
-```
-{
-  "type": "WeatherStation",
-  "properties": {
-    "ttl": "-1",
-    "displayname": "<Name you want to have the virtual device shown>"
-  }
-}
-```
+Choose **Weather station** (`WeatherStation`) as the device type.
+
 **Use Case:**
 You have a non-F@H weather-station (e.g. HomematicIP) in Home-Assistant and want to see/react on the status of this sensor in F@H.
 
@@ -61,17 +111,8 @@ A virtual weather-station shows up in HA with several entities (see below). Crea
 
 #### EnergyMeterv2
 **Creation:**
-```
-{
-  "type": "EnergyMeterv2",
-  "properties": {
-    "ttl": "-1",
-    "displayname": "<Name you want to have the virtual device shown>",
-    "flavor": "E",
-    "capabilities": [16,17,18,19,22,28]
-  }
-}
-```
+Choose **Energy meter** (`EnergyMeterv2`) as the device type. The flavor (`E`) and capability IDs (`[16, 17, 18, 19, 22, 28]`, creating meter, battery and inverter channels) are filled in automatically, including on updates. To keep custom values, set them under **Advanced energy meter settings**.
+
 **Use Case:**
 You have all your energy-stuff (Two Way Meter, Inverter, Battery) in Home-Assitant and want to see the status of that in F@H.
 
@@ -96,15 +137,8 @@ A virtual energy-meter shows up in HA with several entities (see below). Create 
 
 #### SwitchingActuator
 **Creation:**
-```
-{
-  "type": "SwitchingActuator",
-  "properties": {
-    "ttl": "-1",
-    "displayname": "<Name you want to have the virtual device shown>"
-  }
-}
-```
+Choose **Switch** (`SwitchingActuator`) as the device type.
+
 **Use Case:**
 You have a non-F@H switch (e.g. Shelly-Plug) in Home-Assistant and want to see the status in F@H **AND** also want to control from within F@H app.
 
@@ -162,21 +196,7 @@ mode: single
 > feedback and three Event entities for incoming control requests.
 
 **Creation:**
-```json
-{
-  "type": "DimActuator",
-  "properties": {
-    "ttl": "-1",
-    "displayname": "<Name you want to have the virtual device shown>"
-  }
-}
-```
-
-Use the `virtualdevice` endpoint with a unique serial as described under
-Preparation. Enable **Include virtual devices?** in the integration options,
-place the virtual dimmer on the F@H floorplan, and restart Home Assistant.
-Alternatively, enable **Include channels NOT on the free@home floorplan?** if
-the channel will not be placed on the floorplan.
+Choose **Dimmer** (`DimActuator`) as the device type.
 
 **Use Case:**
 You have a non-F@H dimmable light (e.g. Philips Hue) in Home Assistant and want
