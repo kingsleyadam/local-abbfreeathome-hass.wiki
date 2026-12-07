@@ -148,6 +148,12 @@ For this two work the two directions (HA -> F@H and F@H -> HA) need to be handle
 The direction `HA to F@H` needs to be handled like a WindowDoorSensor: A virtual switch will be shown in HA as a switch. Create an automation, which reacts on the state-changes of the real switch and update the virtual switch accordingly.
 
 The direction `F@H to HA` shows up in HA as an event as F@H only **requests** a state-change in HA. If nothing is done, the state in F@H will just switch back after a few seconds. You have to create an automation, which reacts on the event, do everything what is needed in HA (e.g. decide if the real switch can really be switched off) and **finally** update the virtual switch accordingly.
+
+> **Event types:** Since integration version
+> [1.21.0](https://github.com/kingsleyadam/local-abbfreeathome-hass/releases/tag/1.21.0),
+> the event fires `on` and `off`. Earlier versions fire `On` and `Off`, so
+> compare with those until you update.
+
 ```yaml
 alias: Test virtual switch event
 description: Turns a virtual switch on or off based on the event received from F@H
@@ -159,7 +165,7 @@ triggers:
 conditions: []
 actions:
   - variables:
-      value: "{{ trigger.event.data.new_state.attributes.event_type == \"On\" }}"
+      value: "{{ trigger.event.data.new_state.attributes.event_type == 'on' }}"
   - choose:
       - conditions:
           - condition: and
@@ -283,8 +289,7 @@ change as a command.
 For absolute brightness, read the percentage (0-100, potentially fractional) from
 `trigger.event.data.new_state.attributes.extra_data`. Pass a positive percentage
 to the real light's `light.turn_on` action using `brightness_pct`; use
-`light.turn_off` for zero. New dimmer switching events use lowercase `on`/`off`,
-unlike the existing virtual SwitchingActuator's `On`/`Off` events.
+`light.turn_off` for zero.
 
 Relative dimming requests do not contain an absolute brightness. Your automation
 must implement the dimming behavior, for example by starting a repeating script
